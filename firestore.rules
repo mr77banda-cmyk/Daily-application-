@@ -1,0 +1,646 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        ('email' in request.auth.token &&
+         request.auth.token.email == 'mr77banda@gmail.com' &&
+         'email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.publicId is string && data.publicId.size() >= 4 && data.publicId.size() <= 32 &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             (!('coverUrl' in data) || (data.coverUrl is string && data.coverUrl.size() <= 1000)) &&
+             data.role in ['USER', 'ADMIN'] &&
+             data.banned is bool &&
+             data.availablePoints is int && data.availablePoints >= 0 &&
+             data.reservedPoints is int && data.reservedPoints >= 0 &&
+             data.totalEarnedPoints is int && data.totalEarnedPoints >= 0 &&
+             data.level is int && data.level >= 1 &&
+             data.completedTasksCount is int && data.completedTasksCount >= 0 &&
+             (!('streakDays' in data) || (data.streakDays is int && data.streakDays >= 0)) &&
+             (!('online' in data) || data.online is bool) &&
+             (!('privacyShowOnline' in data) || data.privacyShowOnline is bool) &&
+             (!('privacyShowLastSeen' in data) || data.privacyShowLastSeen is bool) &&
+             (!('privacyShareSchedule' in data) || data.privacyShareSchedule is bool) &&
+             (!('privacyShowAchievements' in data) || data.privacyShowAchievements is bool) &&
+             (!('privacyAllowFriendRequests' in data) || data.privacyAllowFriendRequests is bool) &&
+             (!('badges' in data) || (data.badges is list && data.badges.size() <= 40 && (data.badges.size() == 0 || data.badges[0] is string))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPrivateInfo(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() <= 160 &&
+             (!('defaultWalletPhone' in data) || (data.defaultWalletPhone is string && data.defaultWalletPhone.size() <= 25)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.publicId is string && data.publicId.size() >= 4 && data.publicId.size() <= 32 &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             (!('bio' in data) || (data.bio is string && data.bio.size() <= 240)) &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 1000)) &&
+             data.availablePoints is int && data.availablePoints >= 0 &&
+             data.totalEarnedPoints is int && data.totalEarnedPoints >= 0 &&
+             (!('dailyPoints' in data) || (data.dailyPoints is int && data.dailyPoints >= 0)) &&
+             (!('weeklyPoints' in data) || (data.weeklyPoints is int && data.weeklyPoints >= 0)) &&
+             (!('monthlyPoints' in data) || (data.monthlyPoints is int && data.monthlyPoints >= 0)) &&
+             data.level is int && data.level >= 1 &&
+             data.completedTasksCount is int && data.completedTasksCount >= 0 &&
+             data.searchable is bool &&
+             (!('online' in data) || data.online is bool) &&
+             (!('privacyShowOnline' in data) || data.privacyShowOnline is bool) &&
+             (!('privacyShareSchedule' in data) || data.privacyShareSchedule is bool) &&
+             (!('privacyShowAchievements' in data) || data.privacyShowAchievements is bool) &&
+             (!('privacyAllowFriendRequests' in data) || data.privacyAllowFriendRequests is bool) &&
+             (!('badges' in data) || (data.badges is list && data.badges.size() <= 40 && (data.badges.size() == 0 || data.badges[0] is string))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTaskItem(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+             data.points is int && data.points >= 1 && data.points <= 5000 &&
+             data.difficulty is string && data.difficulty.size() <= 30 &&
+             data.durationMinutes is int && data.durationMinutes >= 1 && data.durationMinutes <= 1440 &&
+             data.taskType in ['DAILY', 'WEEKLY', 'MONTHLY', 'SEASONAL', 'PERSONAL', 'GROUP', 'FRIENDS', 'ADMIN'] &&
+             data.proofType in ['SELF', 'CHECKLIST', 'PHOTO', 'TEXT'] &&
+             (!('featuredDaily' in data) || data.featuredDaily is bool) &&
+             (!('weeklyChallenge' in data) || data.weeklyChallenge is bool) &&
+             data.active is bool &&
+             data.createdBy is string && data.createdBy.size() <= 128 &&
+             (!('expiresAtText' in data) || (data.expiresAtText is string && data.expiresAtText.size() <= 60)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTaskCompletion(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.taskId is string && data.taskId.size() >= 1 && data.taskId.size() <= 128 &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 140 &&
+             data.periodKey is string && data.periodKey.size() >= 1 && data.periodKey.size() <= 40 &&
+             data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 500 &&
+             (!('proofNote' in data) || (data.proofNote is string && data.proofNote.size() <= 500)) &&
+             data.proofStatus in ['APPROVED', 'PENDING_REVIEW', 'REJECTED'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPointsLedger(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.delta is int && data.delta >= -100000 && data.delta <= 100000 &&
+             data.entryType in ['EARN_TASK', 'EARN_AD', 'EARN_STREAK', 'RESERVE_WITHDRAWAL', 'REFUND_WITHDRAWAL', 'PAID_WITHDRAWAL', 'ADMIN_ADJUST'] &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 200 &&
+             (!('refId' in data) || (data.refId is string && data.refId.size() <= 128)) &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidScheduleItem(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500)) &&
+             data.dateKey is string && data.dateKey.size() >= 8 && data.dateKey.size() <= 20 &&
+             data.timeText is string && data.timeText.size() >= 3 && data.timeText.size() <= 20 &&
+             (!('repeatRule' in data) || (data.repeatRule is string && data.repeatRule.size() <= 30)) &&
+             data.priority is string && data.priority.size() <= 20 &&
+             (!('colorHex' in data) || (data.colorHex is string && data.colorHex.size() <= 20)) &&
+             (!('reminderMinutes' in data) || (data.reminderMinutes is int && data.reminderMinutes >= 0 && data.reminderMinutes <= 120)) &&
+             data.completed is bool &&
+             data.sharedWithFriends is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidLessonItem(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 100 &&
+             data.lessonTitle is string && data.lessonTitle.size() >= 1 && data.lessonTitle.size() <= 140 &&
+             data.teacherName is string && data.teacherName.size() <= 100 &&
+             data.timeText is string && data.timeText.size() <= 30 &&
+             data.dateKey is string && data.dateKey.size() <= 20 &&
+             (!('lessonUrl' in data) || (data.lessonUrl is string && data.lessonUrl.size() <= 500)) &&
+             (!('homework' in data) || (data.homework is string && data.homework.size() <= 400)) &&
+             data.completed is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserNotification(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.body is string && data.body.size() <= 600 &&
+             data.type is string && data.type.size() <= 40 &&
+             (!('targetRoute' in data) || (data.targetRoute is string && data.targetRoute.size() <= 80)) &&
+             data.readStatus is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidFriendRequest(data) {
+      return data.fromUid is string && data.fromUid.size() <= 128 &&
+             data.fromName is string && data.fromName.size() <= 80 &&
+             (!('fromPublicId' in data) || (data.fromPublicId is string && data.fromPublicId.size() <= 32)) &&
+             data.toUid is string && data.toUid.size() <= 128 &&
+             (!('toName' in data) || (data.toName is string && data.toName.size() <= 80)) &&
+             data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.status in ['PENDING', 'ACCEPTED', 'REJECTED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFriendship(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.status in ['ACTIVE', 'BLOCKED'] &&
+             (!('blockedBy' in data) || (data.blockedBy is string && data.blockedBy.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatRoom(data) {
+      return data.memberUids is list && data.memberUids.size() >= 2 && data.memberUids.size() <= 30 &&
+             data.memberUids[0] is string &&
+             data.title is string && data.title.size() <= 120 &&
+             data.groupChat is bool &&
+             data.lastMessage is string && data.lastMessage.size() <= 400 &&
+             (!('typingUids' in data) || (data.typingUids is list && data.typingUids.size() <= 30 && (data.typingUids.size() == 0 || data.typingUids[0] is string))) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.chatId is string && data.chatId.size() <= 128 &&
+             data.senderId is string && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() <= 80 &&
+             data.memberUids is list && data.memberUids.size() >= 2 && data.memberUids.size() <= 30 &&
+             data.memberUids[0] is string &&
+             data.text is string && data.text.size() <= 1500 &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 1000)) &&
+             data.messageType in ['TEXT', 'TASK_SHARE', 'SCHEDULE_SHARE', 'IMAGE'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.userName is string && data.userName.size() <= 80 &&
+             data.pointsRequested is int && data.pointsRequested >= 300 && data.pointsRequested <= 1000000 &&
+             data.amountEgp is number && data.amountEgp >= 20 &&
+             data.method in ['VODAFONE_CASH', 'ETISALAT_CASH'] &&
+             data.walletPhone is string && data.walletPhone.size() >= 10 && data.walletPhone.size() <= 20 &&
+             data.referenceCode is string && data.referenceCode.size() >= 4 && data.referenceCode.size() <= 60 &&
+             (!('transferRef' in data) || (data.transferRef is string && data.transferRef.size() <= 80)) &&
+             data.status in ['Pending', 'Approved', 'Rejected', 'Paid'] &&
+             (!('reviewedBy' in data) || (data.reviewedBy is string && data.reviewedBy.size() <= 160)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBroadcast(data) {
+      return data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 800 &&
+             data.priority in ['NORMAL', 'HIGH'] &&
+             data.sentByEmail is string && data.sentByEmail.size() <= 160 &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTournament(data) {
+      return data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.description is string && data.description.size() <= 600 &&
+             data.rewardPoints is int && data.rewardPoints >= 50 && data.rewardPoints <= 50000 &&
+             (!('startDateText' in data) || (data.startDateText is string && data.startDateText.size() <= 40)) &&
+             (!('endDateText' in data) || (data.endDateText is string && data.endDateText.size() <= 40)) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() <= 128 &&
+             data.targetUid is string && data.targetUid.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 500 &&
+             data.status in ['OPEN', 'REVIEWED', 'DISMISSED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdReward(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.adUnitId is string && data.adUnitId.size() <= 128 &&
+             data.placement is string && data.placement.size() <= 60 &&
+             data.pointsAwarded is int && data.pointsAwarded >= 1 && data.pointsAwarded <= 50 &&
+             data.verified is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAppSettings(data) {
+      return data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 50 &&
+             data.supportPhone is string && data.supportPhone.size() >= 6 && data.supportPhone.size() <= 25 &&
+             data.pointsPer20Egp is int && data.pointsPer20Egp >= 10 &&
+             data.minWithdrawalPoints is int && data.minWithdrawalPoints >= 100 &&
+             data.tasksEnabled is bool &&
+             data.challengesEnabled is bool &&
+             data.adsEnabled is bool &&
+             (!('admobBannerId' in data) || (data.admobBannerId is string && data.admobBannerId.size() <= 120)) &&
+             (!('admobInterstitialId' in data) || (data.admobInterstitialId is string && data.admobInterstitialId.size() <= 120)) &&
+             (!('admobRewardedId' in data) || (data.admobRewardedId is string && data.admobRewardedId.size() <= 120)) &&
+             data.rewardAdPoints is int && data.rewardAdPoints >= 0 && data.rewardAdPoints <= 100 &&
+             (!('defaultLanguage' in data) || (data.defaultLanguage is string && data.defaultLanguage.size() <= 10)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminLog(data) {
+      return data.adminUid is string && data.adminUid.size() <= 128 &&
+             data.adminEmail is string && data.adminEmail.size() <= 160 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.details is string && data.details.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- ADMINS REGISTRY ---
+    match /admins/{adminUid} {
+      allow get: if isValidId(adminUid) && (isOwner(adminUid) || isAdmin());
+      allow create, update: if isValidId(adminUid) && isAdmin();
+      allow delete: if false;
+    }
+
+    // --- USERS (OWNER OR ADMIN ONLY; ZERO PII LEAKAGE) ---
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isValidId(userId) &&
+                       isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'USER' &&
+                       incoming().banned == false &&
+                       incoming().availablePoints == 0 &&
+                       incoming().reservedPoints == 0 &&
+                       incoming().totalEarnedPoints == 0 &&
+                       incoming().level == 1 &&
+                       incoming().completedTasksCount == 0 &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isValidId(userId) &&
+                       isSignedIn() &&
+                       isValidUserAccount(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (
+                           isOwner(userId) &&
+                           incoming().role == existing().role &&
+                           incoming().banned == existing().banned && (
+                             // Action 1: Edit profile & privacy flags (no point changes)
+                             (incoming().diff(existing()).affectedKeys().hasOnly([
+                               'username', 'displayName', 'bio', 'photoUrl', 'coverUrl', 'online',
+                               'privacyShowOnline', 'privacyShowLastSeen', 'privacyShareSchedule',
+                               'privacyShowAchievements', 'privacyAllowFriendRequests', 'updatedAt'
+                             ])) ||
+                             // Action 2: Bounded point credit from verified task/ad completion
+                             (incoming().diff(existing()).affectedKeys().hasOnly([
+                               'availablePoints', 'totalEarnedPoints', 'level', 'streakDays',
+                               'completedTasksCount', 'badges', 'updatedAt'
+                             ]) &&
+                              incoming().availablePoints >= existing().availablePoints &&
+                              incoming().availablePoints <= existing().availablePoints + 250 &&
+                              incoming().reservedPoints == existing().reservedPoints) ||
+                             // Action 3: Zero-sum point reservation for withdrawal
+                             (incoming().diff(existing()).affectedKeys().hasOnly([
+                               'availablePoints', 'reservedPoints', 'updatedAt'
+                             ]) &&
+                              incoming().availablePoints < existing().availablePoints &&
+                              (existing().availablePoints - incoming().availablePoints) == (incoming().reservedPoints - existing().reservedPoints))
+                           )
+                         )
+                       );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII
+      match /private/{docId} {
+        allow get: if isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(docId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidUserPrivateInfo(incoming());
+        allow update: if isValidId(docId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == existing().userId &&
+                         isValidUserPrivateInfo(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['email', 'defaultWalletPhone', 'updatedAt']);
+        allow delete: if isValidId(docId) && isAdmin();
+      }
+
+      // Deterministic anti-duplicate completions
+      match /taskCompletions/{completionId} {
+        allow get: if isValidId(completionId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(completionId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidTaskCompletion(incoming());
+        allow update: if isValidId(completionId) && isAdmin() &&
+                         isValidTaskCompletion(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt;
+        allow delete: if isValidId(completionId) && isAdmin();
+      }
+
+      // Immutable points ledger
+      match /pointsLedger/{entryId} {
+        allow get: if isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(entryId) && isValidPointsLedger(incoming()) && (
+                         isAdmin() ||
+                         (isOwner(userId) && incoming().userId == request.auth.uid && incoming().entryType != 'ADMIN_ADJUST')
+                       );
+        allow update, delete: if false;
+      }
+
+      // Daily schedules (shareable when sharedWithFriends == true)
+      match /dailySchedules/{itemId} {
+        allow get: if isValidId(itemId) && (isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.sharedWithFriends == true));
+        allow list: if isOwner(userId) || isAdmin() || (isSignedIn() && resource.data.sharedWithFriends == true);
+        allow create: if isValidId(itemId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidScheduleItem(incoming());
+        allow update: if isValidId(itemId) && isOwner(userId) &&
+                         isValidScheduleItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'description', 'dateKey', 'timeText', 'repeatRule', 'priority',
+                           'colorHex', 'reminderMinutes', 'completed', 'sharedWithFriends', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(itemId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Study lessons
+      match /lessons/{lessonId} {
+        allow get: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(lessonId) && isOwner(userId) &&
+                         incoming().userId == request.auth.uid &&
+                         isValidLessonItem(incoming());
+        allow update: if isValidId(lessonId) && isOwner(userId) &&
+                         isValidLessonItem(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'subject', 'lessonTitle', 'teacherName', 'timeText', 'dateKey',
+                           'lessonUrl', 'homework', 'completed', 'updatedAt'
+                         ]);
+        allow delete: if isValidId(lessonId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Personal notifications
+      match /notifications/{notificationId} {
+        allow get: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(notificationId) && (isOwner(userId) || isAdmin()) &&
+                         incoming().userId == userId &&
+                         isValidUserNotification(incoming());
+        allow update: if isValidId(notificationId) && isOwner(userId) &&
+                         isValidUserNotification(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['readStatus']);
+        allow delete: if isValidId(notificationId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // --- PUBLIC PROFILES (PII-FREE LEADERBOARD & FRIEND SEARCH) ---
+    match /publicProfiles/{userId} {
+      allow get: if isValidId(userId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.searchable == true;
+      allow create: if isValidId(userId) && isOwner(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().availablePoints == 0 &&
+                       incoming().totalEarnedPoints == 0 &&
+                       isValidPublicProfile(incoming());
+      allow update: if isValidId(userId) && isSignedIn() &&
+                       isValidPublicProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (isOwner(userId) &&
+                          incoming().availablePoints <= existing().availablePoints + 250 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'username', 'displayName', 'bio', 'photoUrl', 'availablePoints',
+                            'totalEarnedPoints', 'dailyPoints', 'weeklyPoints', 'monthlyPoints',
+                            'level', 'completedTasksCount', 'searchable', 'online',
+                            'privacyShowOnline', 'privacyShareSchedule', 'privacyShowAchievements',
+                            'privacyAllowFriendRequests', 'badges', 'updatedAt'
+                          ]))
+                       );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // --- TASKS & CHALLENGES ---
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.active == true;
+      allow create: if isValidId(taskId) && isSignedIn() && isValidTaskItem(incoming()) && (
+                       isAdmin() ||
+                       (incoming().createdBy == request.auth.uid &&
+                        incoming().taskType == 'PERSONAL' &&
+                        incoming().points <= 150 &&
+                        incoming().featuredDaily == false &&
+                        incoming().weeklyChallenge == false)
+                     );
+      allow update: if isValidId(taskId) && isSignedIn() && isValidTaskItem(incoming()) &&
+                       incoming().createdAt == existing().createdAt && (
+                         isAdmin() ||
+                         (existing().createdBy == request.auth.uid &&
+                          existing().taskType == 'PERSONAL' &&
+                          incoming().createdBy == existing().createdBy &&
+                          incoming().points <= 150 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'title', 'description', 'category', 'points', 'difficulty',
+                            'durationMinutes', 'active', 'updatedAt'
+                          ]))
+                       );
+      allow delete: if isValidId(taskId) && (isAdmin() || (isSignedIn() && resource.data.createdBy == request.auth.uid && resource.data.taskType == 'PERSONAL'));
+    }
+
+    // --- MONTHLY TOURNAMENTS ---
+    match /tournaments/{tournamentId} {
+      allow get: if isValidId(tournamentId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.active == true;
+      allow create, update, delete: if isValidId(tournamentId) && isAdmin() && (request.method == 'delete' || isValidTournament(incoming()));
+    }
+
+    // --- FRIEND REQUESTS & FRIENDSHIPS ---
+    match /friendRequests/{requestId} {
+      allow get: if isValidId(requestId) && isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isValidId(requestId) && isSignedIn() &&
+                       incoming().fromUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().status == 'PENDING' &&
+                       isValidFriendRequest(incoming());
+      allow update: if isValidId(requestId) && isSignedIn() &&
+                       isValidFriendRequest(incoming()) &&
+                       incoming().fromUid == existing().fromUid &&
+                       incoming().toUid == existing().toUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'PENDING' &&
+                       (request.auth.uid == existing().toUid || isAdmin()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isValidId(requestId) && isSignedIn() && (request.auth.uid in resource.data.memberUids || isAdmin());
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isValidId(friendshipId) && isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isValidId(friendshipId) && isSignedIn() &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidFriendship(incoming());
+      allow update: if isValidId(friendshipId) && isSignedIn() &&
+                       request.auth.uid in existing().memberUids &&
+                       isValidFriendship(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'blockedBy', 'updatedAt']);
+      allow delete: if isValidId(friendshipId) && isSignedIn() && (request.auth.uid in resource.data.memberUids || isAdmin());
+    }
+
+    // --- CHATS & MESSAGES ---
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if isValidId(chatId) && isSignedIn() &&
+                       request.auth.uid in incoming().memberUids &&
+                       isValidChatRoom(incoming());
+      allow update: if isValidId(chatId) && isSignedIn() &&
+                       request.auth.uid in existing().memberUids &&
+                       isValidChatRoom(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'typingUids', 'title', 'updatedAt']);
+      allow delete: if isValidId(chatId) && isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isValidId(messageId) && isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+        allow create: if isValidId(messageId) && isSignedIn() &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().chatId == chatId &&
+                         request.auth.uid in incoming().memberUids &&
+                         isValidChatMessage(incoming());
+        allow update, delete: if false;
+      }
+    }
+
+    // --- WITHDRAWALS (RESERVATION & TERMINAL STATE LOCK) ---
+    match /withdrawals/{withdrawalId} {
+      allow get: if isValidId(withdrawalId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(withdrawalId) && isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'Pending' &&
+                       isValidWithdrawal(incoming());
+      allow update: if isValidId(withdrawalId) && isAdmin() &&
+                       isValidWithdrawal(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       !(existing().status in ['Paid', 'Rejected']) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'transferRef', 'reviewedBy', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- ABUSE REPORTS ---
+    match /reports/{reportId} {
+      allow get: if isValidId(reportId) && isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.reporterId == request.auth.uid || isAdmin());
+      allow create: if isValidId(reportId) && isSignedIn() &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       isValidReport(incoming());
+      allow update: if isValidId(reportId) && isAdmin() &&
+                       isValidReport(incoming()) &&
+                       incoming().reporterId == existing().reporterId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- AD REWARDS ---
+    match /adRewards/{rewardId} {
+      allow get: if isValidId(rewardId) && isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isValidId(rewardId) && isSignedIn() &&
+                       incoming().userId == request.auth.uid &&
+                       isValidAdReward(incoming());
+      allow update, delete: if false;
+    }
+
+    // --- ADMIN GLOBAL BROADCAST NOTIFICATIONS ---
+    match /broadcastNotifications/{broadcastId} {
+      allow get: if isValidId(broadcastId) && isSignedIn();
+      allow list: if isSignedIn() && resource.data.active == true;
+      allow create: if isValidId(broadcastId) && isAdmin() && isValidBroadcast(incoming());
+      allow update: if isValidId(broadcastId) && isAdmin() && isValidBroadcast(incoming()) && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(broadcastId) && isAdmin();
+    }
+
+    // --- APP SETTINGS (SUPPORT PHONE & CONFIG) ---
+    match /appSettings/{settingId} {
+      allow get: if isValidId(settingId) && isSignedIn();
+      allow list: if isAdmin();
+      allow create, update: if isValidId(settingId) && isAdmin() && isValidAppSettings(incoming());
+      allow delete: if false;
+    }
+
+    // --- IMMUTABLE ADMIN AUDIT LOGS ---
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(logId) && isAdmin() &&
+                       incoming().adminUid == request.auth.uid &&
+                       isValidAdminLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

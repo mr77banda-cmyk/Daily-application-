@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">YOMI</string>
+    <string name="app_tagline_ar">يومك له قيمة... وكل إنجاز يقربك من هدفك</string>
+    <string name="app_tagline_en">Your day has value... every achievement brings you closer to your goal</string>
+    <string name="developer_credit_ar">تم تطوير بواسطة المبرمج إياد حازم</string>
+    <string name="support_contact_label_ar">للتواصل والدعم</string>
+    <string name="default_support_phone" translatable="false">01129962482</string>
+</resources>

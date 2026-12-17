@@ -1,0 +1,382 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Core authenticated user account, points balance, level, and privacy flags",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "publicId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "coverUrl": { "type": "string" },
+        "role": { "type": "string", "enum": ["USER", "ADMIN"] },
+        "banned": { "type": "boolean" },
+        "availablePoints": { "type": "integer" },
+        "reservedPoints": { "type": "integer" },
+        "totalEarnedPoints": { "type": "integer" },
+        "level": { "type": "integer" },
+        "streakDays": { "type": "integer" },
+        "completedTasksCount": { "type": "integer" },
+        "online": { "type": "boolean" },
+        "privacyShowOnline": { "type": "boolean" },
+        "privacyShowLastSeen": { "type": "boolean" },
+        "privacyShareSchedule": { "type": "boolean" },
+        "privacyShowAchievements": { "type": "boolean" },
+        "privacyAllowFriendRequests": { "type": "boolean" },
+        "badges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "publicId", "username", "displayName", "role", "banned", "availablePoints", "reservedPoints", "totalEarnedPoints", "level", "completedTasksCount", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated user PII such as email and saved wallet phone",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "defaultWalletPhone": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "PII-free public profile used for leaderboard and friend search",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "publicId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "bio": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "availablePoints": { "type": "integer" },
+        "totalEarnedPoints": { "type": "integer" },
+        "dailyPoints": { "type": "integer" },
+        "weeklyPoints": { "type": "integer" },
+        "monthlyPoints": { "type": "integer" },
+        "level": { "type": "integer" },
+        "completedTasksCount": { "type": "integer" },
+        "searchable": { "type": "boolean" },
+        "online": { "type": "boolean" },
+        "privacyShowOnline": { "type": "boolean" },
+        "privacyShareSchedule": { "type": "boolean" },
+        "privacyShowAchievements": { "type": "boolean" },
+        "privacyAllowFriendRequests": { "type": "boolean" },
+        "badges": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "publicId", "username", "displayName", "availablePoints", "totalEarnedPoints", "level", "completedTasksCount", "searchable", "createdAt", "updatedAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "Approved tasks, challenges, and user personal tasks",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "category": { "type": "string" },
+        "points": { "type": "integer" },
+        "difficulty": { "type": "string" },
+        "durationMinutes": { "type": "integer" },
+        "taskType": { "type": "string", "enum": ["DAILY", "WEEKLY", "MONTHLY", "SEASONAL", "PERSONAL", "GROUP", "FRIENDS", "ADMIN"] },
+        "proofType": { "type": "string", "enum": ["SELF", "CHECKLIST", "PHOTO", "TEXT"] },
+        "featuredDaily": { "type": "boolean" },
+        "weeklyChallenge": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string" },
+        "expiresAtText": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "category", "points", "difficulty", "durationMinutes", "taskType", "proofType", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "TaskCompletion": {
+      "title": "TaskCompletion",
+      "description": "Deterministic anti-duplicate task completion record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "periodKey": { "type": "string" },
+        "pointsAwarded": { "type": "integer" },
+        "proofNote": { "type": "string" },
+        "proofStatus": { "type": "string", "enum": ["APPROVED", "PENDING_REVIEW", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "taskTitle", "periodKey", "pointsAwarded", "proofStatus", "createdAt"]
+    },
+    "PointsLedgerEntry": {
+      "title": "PointsLedgerEntry",
+      "description": "Immutable ledger of point credits, reservations, refunds, and admin adjustments",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "delta": { "type": "integer" },
+        "entryType": { "type": "string" },
+        "reason": { "type": "string" },
+        "refId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "delta", "entryType", "reason", "createdAt"]
+    },
+    "ScheduleItem": {
+      "title": "ScheduleItem",
+      "description": "User daily schedule appointment or task",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "timeText": { "type": "string" },
+        "repeatRule": { "type": "string" },
+        "priority": { "type": "string" },
+        "colorHex": { "type": "string" },
+        "reminderMinutes": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "sharedWithFriends": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "dateKey", "timeText", "priority", "completed", "sharedWithFriends", "createdAt", "updatedAt"]
+    },
+    "LessonItem": {
+      "title": "LessonItem",
+      "description": "Study lesson entry with teacher, link, and homework",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "lessonTitle": { "type": "string" },
+        "teacherName": { "type": "string" },
+        "timeText": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "lessonUrl": { "type": "string" },
+        "homework": { "type": "string" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "subject", "lessonTitle", "teacherName", "timeText", "dateKey", "completed", "createdAt", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend invitation between two users",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "fromName": { "type": "string" },
+        "fromPublicId": { "type": "string" },
+        "toUid": { "type": "string" },
+        "toName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "fromName", "toUid", "memberUids", "status", "createdAt", "updatedAt"]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Active or blocked friendship relation",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "status": { "type": "string", "enum": ["ACTIVE", "BLOCKED"] },
+        "blockedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "status", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Direct or group chat thread",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "title": { "type": "string" },
+        "groupChat": { "type": "boolean" },
+        "lastMessage": { "type": "string" },
+        "typingUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "title", "groupChat", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Realtime chat message with denormalized memberUids",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "text": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "messageType": { "type": "string", "enum": ["TEXT", "TASK_SHARE", "SCHEDULE_SHARE", "IMAGE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["chatId", "senderId", "senderName", "memberUids", "text", "messageType", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "Wallet cashout request (300 pts = 20 EGP)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "pointsRequested": { "type": "integer" },
+        "amountEgp": { "type": "number" },
+        "method": { "type": "string", "enum": ["VODAFONE_CASH", "ETISALAT_CASH"] },
+        "walletPhone": { "type": "string" },
+        "referenceCode": { "type": "string" },
+        "transferRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected", "Paid"] },
+        "reviewedBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "pointsRequested", "amountEgp", "method", "walletPhone", "referenceCode", "status", "createdAt", "updatedAt"]
+    },
+    "BroadcastNotification": {
+      "title": "BroadcastNotification",
+      "description": "Global notification sent by Admin to all users",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "priority": { "type": "string", "enum": ["NORMAL", "HIGH"] },
+        "sentByEmail": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "priority", "sentByEmail", "active", "createdAt"]
+    },
+    "UserNotification": {
+      "title": "UserNotification",
+      "description": "Personal user notification entry",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string" },
+        "targetRoute": { "type": "string" },
+        "readStatus": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "type", "readStatus", "createdAt"]
+    },
+    "Tournament": {
+      "title": "Tournament",
+      "description": "Monthly points tournament managed by Admin",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "rewardPoints": { "type": "integer" },
+        "startDateText": { "type": "string" },
+        "endDateText": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "rewardPoints", "active", "createdAt"]
+    },
+    "AbuseReport": {
+      "title": "AbuseReport",
+      "description": "User abuse or content report",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetUid": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "REVIEWED", "DISMISSED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "targetUid", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "AdReward": {
+      "title": "AdReward",
+      "description": "Verified AdMob reward event",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "adUnitId": { "type": "string" },
+        "placement": { "type": "string" },
+        "pointsAwarded": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "adUnitId", "placement", "pointsAwarded", "verified", "createdAt"]
+    },
+    "AppSettings": {
+      "title": "AppSettings",
+      "description": "Global application, support phone, ads, and prayer defaults",
+      "type": "object",
+      "properties": {
+        "appName": { "type": "string" },
+        "supportPhone": { "type": "string" },
+        "pointsPer20Egp": { "type": "integer" },
+        "minWithdrawalPoints": { "type": "integer" },
+        "tasksEnabled": { "type": "boolean" },
+        "challengesEnabled": { "type": "boolean" },
+        "adsEnabled": { "type": "boolean" },
+        "admobBannerId": { "type": "string" },
+        "admobInterstitialId": { "type": "string" },
+        "admobRewardedId": { "type": "string" },
+        "rewardAdPoints": { "type": "integer" },
+        "defaultLanguage": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "supportPhone", "pointsPer20Egp", "minWithdrawalPoints", "tasksEnabled", "challengesEnabled", "adsEnabled", "rewardAdPoints", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable admin audit log entry",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "adminEmail": { "type": "string" },
+        "action": { "type": "string" },
+        "targetId": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "adminEmail", "action", "targetId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "User account root" },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Isolated PII" },
+    "/users/{userId}/taskCompletions/{completionId}": { "schema": { "$ref": "#/entities/TaskCompletion" }, "description": "Completed tasks" },
+    "/users/{userId}/pointsLedger/{entryId}": { "schema": { "$ref": "#/entities/PointsLedgerEntry" }, "description": "Points audit trail" },
+    "/users/{userId}/dailySchedules/{itemId}": { "schema": { "$ref": "#/entities/ScheduleItem" }, "description": "User schedule items" },
+    "/users/{userId}/lessons/{lessonId}": { "schema": { "$ref": "#/entities/LessonItem" }, "description": "Study lessons" },
+    "/users/{userId}/notifications/{notificationId}": { "schema": { "$ref": "#/entities/UserNotification" }, "description": "Personal notifications" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Leaderboard & friend search" },
+    "/tasks/{taskId}": { "schema": { "$ref": "#/entities/TaskItem" }, "description": "Approved tasks & challenges" },
+    "/tournaments/{tournamentId}": { "schema": { "$ref": "#/entities/Tournament" }, "description": "Monthly tournaments" },
+    "/friendRequests/{requestId}": { "schema": { "$ref": "#/entities/FriendRequest" }, "description": "Friend requests" },
+    "/friendships/{friendshipId}": { "schema": { "$ref": "#/entities/Friendship" }, "description": "Friendships" },
+    "/chats/{chatId}": { "schema": { "$ref": "#/entities/ChatRoom" }, "description": "Chat rooms" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ChatMessage" }, "description": "Chat messages" },
+    "/withdrawals/{withdrawalId}": { "schema": { "$ref": "#/entities/WithdrawalRequest" }, "description": "Withdrawal requests" },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/AbuseReport" }, "description": "Abuse reports" },
+    "/adRewards/{rewardId}": { "schema": { "$ref": "#/entities/AdReward" }, "description": "Verified ad rewards" },
+    "/broadcastNotifications/{broadcastId}": { "schema": { "$ref": "#/entities/BroadcastNotification" }, "description": "Admin global broadcast notifications" },
+    "/appSettings/{settingId}": { "schema": { "$ref": "#/entities/AppSettings" }, "description": "Global app settings" },
+    "/adminLogs/{logId}": { "schema": { "$ref": "#/entities/AdminLog" }, "description": "Immutable admin audit log" }
+  }
+}

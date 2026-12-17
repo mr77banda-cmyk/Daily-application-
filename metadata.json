@@ -1,0 +1,6 @@
+{
+  "name": "YOMI",
+  "description": "YOMI (يومي) — تطبيق إنتاجية واجتماعي ومواقيت صلاة وأذان ومحفظة نقاط ومساعد ذكاء اصطناعي",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
