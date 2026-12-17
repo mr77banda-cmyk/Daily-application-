@@ -5,4 +5,5 @@
     <string name="developer_credit_ar">تم تطوير بواسطة المبرمج إياد حازم</string>
     <string name="support_contact_label_ar">للتواصل والدعم</string>
     <string name="default_support_phone" translatable="false">01129962482</string>
+    <string name="default_web_client_id" translatable="false">placeholder-not-configured</string>
 </resources>
