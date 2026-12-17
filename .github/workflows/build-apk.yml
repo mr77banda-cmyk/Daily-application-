@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
@@ -45,10 +48,21 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/*.apk YOMI.apk
 
-      - name: Upload YOMI APK
+      - name: Upload YOMI APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: YOMI-App-APK
-          path: app/build/outputs/apk/debug/*.apk
+          path: YOMI.apk
           if-no-files-found: error
+
+      - name: Publish Direct APK Download in Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest YOMI.apk --clobber
+          else
+            gh release create latest YOMI.apk --title "YOMI | يومي APK" --notes "Latest Android APK build"
+          fi
